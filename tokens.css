@@ -1,0 +1,37 @@
+:root {
+  color-scheme: light;
+  --font-app: 'Poppins', system-ui, sans-serif;
+  --color-paper: oklch(97.1% 0.013 96);
+  --color-surface: oklch(99.4% 0.007 93);
+  --color-ink: oklch(26% 0.032 151);
+  --color-muted: oklch(44% 0.025 144);
+  --color-border: oklch(89.8% 0.014 101);
+  --color-control-border: oklch(64% 0.032 131);
+  --color-green: oklch(34.5% 0.05 157);
+  --color-green-hover: oklch(42% 0.058 153);
+  --color-tint: oklch(93.7% 0.027 137);
+  --color-tint-hover: oklch(91.4% 0.033 137);
+  --color-ring-track: oklch(92% 0.023 135);
+  --color-hero: oklch(28.8% 0.041 154);
+  --color-hero-shade: oklch(26% 0.036 154 / 72%);
+  --color-hero-text: oklch(98% 0.013 94);
+  --color-hero-muted: oklch(86% 0.044 119);
+  --color-transparent: oklch(29% 0.042 154 / 0%);
+  --color-shadow: oklch(25% 0.025 145 / 5%);
+  --color-scrim: oklch(22% 0.029 150 / 55%);
+  --color-warning-bg: oklch(95% 0.051 83);
+  --color-warning-text: oklch(38% 0.068 62);
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 48px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --ease-out: cubic-bezier(0.2, 0.65, 0.3, 1);
+  --nav-mobile-height: 66px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}

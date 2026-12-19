@@ -1,2 +1,9 @@
 node_modules/
 work/
+.vercel/
+.env*
+supabase/.temp/
+outputs/index.html
+outputs/icon-*.png
+outputs/manifest.webmanifest
+outputs/sw.js

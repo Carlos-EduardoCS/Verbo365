@@ -7,6 +7,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 
+if (import.meta.env.PROD && location.protocol !== 'file:' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {
+    console.warn('Não foi possível preparar a leitura offline.');
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

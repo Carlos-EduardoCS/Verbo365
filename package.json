@@ -7,7 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit",
     "test": "node --test tests/plan.test.ts",
-    "test:browser": "node --test tests/browser.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs tests/community.test.mjs",
+    "site": "npm run build && node scripts/prepare-site.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1"
   },

@@ -45,6 +45,18 @@ async function toggleChapter(page, name, expected) {
   assert.equal(await checkbox.isChecked(), expected);
 }
 
+async function expectCelebration(page, passage = 'Gênesis 49–50 e Êxodo 1–2') {
+  const overlay = page.locator('.day-celebration');
+  await overlay.waitFor({ timeout: 3000 });
+  await overlay.getByText('Leitura concluída!', { exact: true }).waitFor();
+  await overlay.getByText(passage, { exact: true }).waitFor();
+  assert.ok(await overlay.evaluate((element) => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    return left <= 1 && top <= 1 && right >= innerWidth - 1 && bottom >= innerHeight - 1;
+  }), 'a celebração deve cobrir a tela inteira');
+  return overlay;
+}
+
 async function observeReadingCheck(scope) {
   return scope.evaluateHandle((element) => {
     const path = element.querySelector('.reading-checkmark');
@@ -100,6 +112,7 @@ test('capítulos, estados do cronograma, continuação e confirmação de livros
     const dialog = page.getByRole('dialog');
     assert.match(await dialog.innerText(), /4 capítulos serão marcados/);
     await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
     assert.equal(await chapter(page, 'Gênesis 49').isChecked(), false);
 
     await chapter(page, 'Gênesis 49').focus();
@@ -110,7 +123,11 @@ test('capítulos, estados do cronograma, continuação e confirmação de livros
     await crossBookDay(page).click();
     await toggleChapter(page, 'Êxodo 1', true);
     assert.match(await crossBookDay(page).innerText(), /Em andamento/);
+    assert.equal(await page.locator('.day-celebration').count(), 0);
     await toggleChapter(page, 'Êxodo 2', true);
+    const overlay = await expectCelebration(page);
+    await page.keyboard.press('Escape');
+    await overlay.waitFor({ state: 'detached', timeout: 1400 });
     assert.match(await crossBookDay(page).innerText(), /Concluído/);
     assert.equal(await crossBookDay(page).locator('[data-state="complete"] svg').count(), 1);
 
@@ -120,9 +137,11 @@ test('capítulos, estados do cronograma, continuação e confirmação de livros
     await genesis.click();
     assert.match(await dialog.innerText(), /48 capítulos serão marcados/);
     await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await dialog.waitFor({ state: 'detached' });
     assert.equal(await genesis.getAttribute('aria-checked'), 'mixed');
     await genesis.click();
     await dialog.getByRole('button', { name: 'Concluir livro' }).click();
+    await dialog.waitFor({ state: 'detached' });
     assert.equal(await genesis.getAttribute('aria-checked'), 'true');
     assert.match(
       await page.getByRole('button', { name: /Gênesis/ }).innerText(),
@@ -141,6 +160,7 @@ test('capítulos, estados do cronograma, continuação e confirmação de livros
     await genesis.click();
     assert.match(await dialog.innerText(), /50 capítulos serão marcados como pendentes/);
     await dialog.getByRole('button', { name: 'Reabrir livro' }).click();
+    await dialog.waitFor({ state: 'detached' });
     assert.equal(await genesis.getAttribute('aria-checked'), 'false');
     await page.getByRole('button', { name: /Gênesis/ }).click();
     await toggleChapter(page, 'Gênesis 1', true);
@@ -218,6 +238,8 @@ test('anos guardam o progresso separadamente, inclusive ao recarregar', async ()
       .getByRole('button', { name: 'Concluir leitura', exact: true })
       .click();
     assert.match(await page.getByRole('button', { name: /29.*ter/i }).innerText(), /Concluído/);
+    await page.locator('.day-celebration').click({ timeout: 3000 });
+    await page.locator('.day-celebration').waitFor({ state: 'detached' });
 
     await switchYear(page, 2028, 2026);
     await navigation(page, 'Hoje').click();
@@ -343,6 +365,11 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
         .getByRole('dialog')
         .getByRole('button', { name: 'Concluir leitura', exact: true });
       await checkCompletionFeedback(page, () => confirm.click(), reducedMotion === 'no-preference');
+      const overlay = await expectCelebration(page);
+      if (reducedMotion === 'reduce') {
+        assert.equal(await overlay.evaluate((element) => element.getAnimations({ subtree: true }).length), 0);
+      }
+      await overlay.waitFor({ state: 'detached', timeout: 4000 });
 
       if (reducedMotion === 'no-preference') {
         await navigation(page, 'Cronograma').click();
@@ -350,11 +377,68 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
         await day.click();
         await toggleChapter(page, 'Êxodo 2', false);
         await checkCompletionFeedback(page, () => toggleChapter(page, 'Êxodo 2', true), true);
+        await expectCelebration(page);
         assert.match(await day.innerText(), /Concluído/);
       }
     });
   });
 }
+
+test('Hoje só celebra o último capítulo, aceita toque e não repete ao recarregar', async () => {
+  await withPage(
+    { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    async (page) => {
+      for (const name of ['Gênesis 49', 'Gênesis 50', 'Êxodo 1']) {
+        await toggleChapter(page, name, true);
+        assert.equal(await page.locator('.day-celebration').count(), 0);
+      }
+      await chapter(page, 'Êxodo 2').locator('..').tap();
+      const overlay = await expectCelebration(page);
+      await overlay.tap();
+      await overlay.waitFor({ state: 'detached', timeout: 1400 });
+      await page.reload();
+      await page.getByRole('button', { name: 'Leitura concluída', exact: true }).waitFor();
+      assert.equal(await overlay.count(), 0);
+      await toggleChapter(page, 'Êxodo 2', false);
+      assert.equal(await overlay.count(), 0);
+    },
+  );
+});
+
+test('o diálogo anima a entrada e permanece montado durante a saída', async () => {
+  await withPage({ reducedMotion: 'no-preference' }, async (page) => {
+    const trigger = page.getByRole('button', { name: 'Concluir leitura de hoje' });
+    await page.locator('.startup-intro').waitFor({ state: 'hidden' });
+    const motion = await page.evaluateHandle(() => {
+      const sample = { entered: false, open: false, closing: false, exited: false };
+      function observe() {
+        const dialog = document.querySelector('dialog[open]');
+        if (dialog) {
+          const opacity = Number(getComputedStyle(dialog).opacity);
+          if (dialog.dataset.closing === 'true') {
+            sample.closing = true;
+            if (opacity > 0 && opacity < 1) sample.exited = true;
+          } else {
+            if (opacity > 0 && opacity < 1) sample.entered = true;
+            if (opacity === 1) sample.open = true;
+          }
+        }
+        if (dialog || !sample.open) requestAnimationFrame(observe);
+      }
+      requestAnimationFrame(observe);
+      return sample;
+    });
+    await trigger.click();
+    await page.waitForFunction((sample) => sample.open, motion, { timeout: 4000 });
+    await page.keyboard.press('Escape');
+    await page.locator('dialog').waitFor({ state: 'detached', timeout: 2000 });
+    assert.deepEqual(await motion.jsonValue(), {
+      entered: true, open: true, closing: true, exited: true,
+    });
+    assert.ok(await trigger.evaluate((button) => button === document.activeElement));
+    assert.equal(await page.locator('.day-celebration').count(), 0);
+  });
+});
 
 test('logo animado na abertura e transição a cada troca de página', async () => {
   await withPage(

@@ -1,19 +1,25 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, CalendarDays, ChevronDown, FileDown, LockKeyhole, Sun } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
+import { ConfirmationDialog, Dialog, type Confirmation } from './Dialog.tsx';
+import { DayCelebration } from './DayCelebration.tsx';
+import { BookOpen, CalendarDays, ChevronDown, FileDown, LockKeyhole, MessagesSquare, Sun, UserRound } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
+import { useReader } from './cloud.ts';
+import { Account, Feed, Install } from './Community.tsx';
 import { PdfView } from './PdfView.tsx';
-import { calendarDayInPlan, makePlan, type Chapter } from './plan.ts';
-import { useProgress } from './progress.ts';
+import { calendarDayInPlan, makePlan, reference, type Chapter, type Day } from './plan.ts';
+import { loadProgress, useProgress } from './progress.ts';
 import { BooksView, ScheduleView, TodayView, fullDate } from './views.tsx';
 
 const navigation = [
   { id: 'hoje', label: 'Hoje', Icon: Sun },
   { id: 'cronograma', label: 'Cronograma', Icon: CalendarDays },
   { id: 'livros', label: 'Livros', Icon: BookOpen },
+  { id: 'feed', label: 'Feed', Icon: MessagesSquare },
   { id: 'pdf', label: 'PDF', Icon: FileDown },
 ] as const;
 
 type View = (typeof navigation)[number]['id'];
-type Confirmation = { title: string; detail: string; label: string; action: () => void };
 
 function currentView(): View {
   return navigation.find(({ id }) => `#${id}` === window.location.hash)?.id ?? 'hoje';
@@ -27,50 +33,24 @@ function BrandMark({ size = 22 }: { size?: number }) {
   );
 }
 
-function Dialog({
-  title,
-  children,
-  close,
-}: {
-  title: string;
-  children: ReactNode;
-  close: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useLayoutEffect(() => {
-    const dialog = ref.current!;
-    const opener = document.activeElement;
-    dialog.showModal();
-    return () => {
-      dialog.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby="dialog-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        close();
-      }}
-    >
-      <h2 id="dialog-title">{title}</h2>
-      {children}
-    </dialog>
-  );
-}
-
 function chapterAmount(count: number) {
   return `${count} ${count === 1 ? 'capítulo' : 'capítulos'}`;
 }
 
 export function App() {
+  const reader = useReader();
+  return <ReaderApp key={reader?.id ?? 'guest'} reader={reader} />;
+}
+
+function ReaderApp({ reader }: { reader: User | null }) {
   const localDate = new Date();
   const currentYear = localDate.getFullYear();
-  const { year, selectYear, read, unavailable, markChapters } = useProgress(currentYear);
+  const { year, selectYear, read, unavailable, markChapters, sync, retry } = useProgress(currentYear, reader?.id);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
+  const local = accountOpen && reader
+    ? [...loadProgress(year).read].filter((id) => !read.has(id))
+    : [];
   const inCurrentYear = year === currentYear;
   const [view, setView] = useState(currentView);
   const [month, setMonth] = useState(() => localDate.getMonth());
@@ -78,6 +58,11 @@ export function App() {
   const [jump, setJump] = useState<string>();
   const [yearEditorOpen, setYearEditorOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirmation>();
+  const [completedDay, setCompletedDay] = useState<Day>();
+  const dismissCelebration = useCallback(() => {
+    setCompletedDay(undefined);
+    setAnnouncement('');
+  }, []);
   const [announcement, setAnnouncement] = useState('');
   const plan = useMemo(() => makePlan(year), [year]);
   const planDate = calendarDayInPlan(year, localDate).getTime();
@@ -85,6 +70,7 @@ export function App() {
 
   useEffect(() => {
     function onNavigate() {
+      setCompletedDay(undefined);
       setView(currentView());
       window.scrollTo(0, 0);
     }
@@ -119,17 +105,29 @@ export function App() {
     setJump(`dia-${currentDay.number}`);
   }
 
-  function setChapter(chapter: Chapter, checked: boolean) {
-    markChapters([chapter], checked);
+  function recordReading(selected: Day, chapters: Chapter[], mark: boolean) {
+    markChapters(chapters, mark);
+    if (!mark) return;
+    const pending = selected.chapters.filter(({ id }) => !read.has(id));
+    if (pending.length && pending.every(({ id }) => chapters.some((chapter) => chapter.id === id))) {
+      setCompletedDay(selected);
+      setAnnouncement(`Leitura concluída! ${reference(selected.chapters)}.`);
+    }
   }
 
-  function completeDay(chapters: Chapter[], isToday: boolean) {
+  function setChapter(chapter: Chapter, checked: boolean) {
+    const selected = plan.find((entry) =>
+      entry.chapters.some(({ id }) => id === chapter.id),
+    )!;
+    recordReading(selected, [chapter], checked);
+  }
+
+  function completeDay(selected: Day) {
+    const isToday = inCurrentYear && selected.number === day.number;
+    const { chapters } = selected;
     const pending = chapters.filter(({ id }) => !read.has(id));
     if (pending.length === 0) return;
-    const action = () => {
-      markChapters(pending, true);
-      setAnnouncement('Leitura do dia concluída.');
-    };
+    const action = () => recordReading(selected, pending, true);
     if (pending.length === 1) {
       action();
       return;
@@ -151,8 +149,8 @@ export function App() {
       detail: `${chapterAmount(affected.length)} ${isSingle ? 'será marcado' : 'serão marcados'} como ${result}.`,
       label: mark ? 'Concluir livro' : 'Reabrir livro',
       action: () => {
-        markChapters(affected, mark);
         setAnnouncement(mark ? `${name} concluído.` : `${name} reaberto.`);
+        recordReading(day, affected, mark);
       },
     });
   }
@@ -200,11 +198,19 @@ export function App() {
             </a>
           ))}
         </nav>
+        <div className="account-tools">
+          <Install open={() => setInstallOpen(true)} />
+          <button className="secondary-button" onClick={() => setAccountOpen(true)}>
+            <UserRound size={17} /> {reader ? 'Conta' : 'Entrar'}
+          </button>
+        </div>
         <div className="storage-note">
           <LockKeyhole size={16} strokeWidth={1.7} aria-hidden="true" />
           <span>
             {unavailable ? (
               'Armazenamento indisponível'
+            ) : reader ? (
+              sync === 'saved' ? 'Salvo na sua conta' : sync === 'pending' ? 'Sincronizando…' : 'Sincronização pendente'
             ) : (
               <>
                 Progresso salvo
@@ -241,7 +247,7 @@ export function App() {
               <p className="page-description">Acompanhe a leitura dos 66 livros da Bíblia.</p>
             )}
           </div>
-          <button
+          {view !== 'feed' && <button
             type="button"
             className="year-trigger"
             onClick={() => setYearEditorOpen(true)}
@@ -250,8 +256,15 @@ export function App() {
           >
             <CalendarDays size={17} strokeWidth={1.7} aria-hidden="true" /> {year}
             <ChevronDown size={15} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          </button>}
         </div>
+
+        {sync === 'error' && !unavailable && (
+          <p className="storage-error" role="alert">
+            Progresso salvo neste aparelho. Falta sincronizar com sua conta.{' '}
+            <button className="text-action" onClick={retry}>Tentar de novo</button>
+          </p>
+        )}
 
         {unavailable && (
           <p className="storage-error" role="alert">
@@ -267,7 +280,7 @@ export function App() {
             read={read}
             isToday={inCurrentYear}
             setChapter={setChapter}
-            completeDay={() => completeDay(day.chapters, inCurrentYear)}
+            completeDay={() => completeDay(day)}
             resume={(previous, chapter) => {
               setMonth(previous.date.getUTCMonth());
               setOpenDay(previous.number);
@@ -290,88 +303,88 @@ export function App() {
             }}
             setOpenDay={setOpenDay}
             setChapter={setChapter}
-            completeDay={(selected) =>
-              completeDay(selected.chapters, inCurrentYear && selected.number === day.number)
-            }
+            completeDay={completeDay}
           />
         )}
         {view === 'livros' && (
           <BooksView read={read} setChapter={setChapter} changeBook={changeBook} />
         )}
         {view === 'pdf' && <PdfView key={year} year={year} plan={plan} />}
+        {view === 'feed' && <Feed reader={reader} passage={reference(day.chapters)} login={() => setAccountOpen(true)} />}
       </main>
 
       <div className="sr-only" role="status">
         {announcement}
       </div>
 
-      {yearEditorOpen && (
-        <Dialog title="Ano do plano" close={() => setYearEditorOpen(false)}>
-          <p>Cada ano tem seu próprio progresso.</p>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = Number(new FormData(event.currentTarget).get('year'));
-              if (!Number.isInteger(value) || value < 1 || value > 9999) return;
-              changePlanYear(value);
-              setYearEditorOpen(false);
-            }}
-          >
-            <label className="year-field" htmlFor="plan-year">
-              Ano
-            </label>
-            <input
-              id="plan-year"
-              name="year"
-              type="number"
-              min="1"
-              max="9999"
-              step="1"
-              defaultValue={year}
-              inputMode="numeric"
-              required
-              autoFocus
-            />
-            <div className="dialog-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setYearEditorOpen(false)}
-              >
-                Cancelar
+      <AnimatePresence>
+        {accountOpen && (
+          <Dialog key="account" title={reader ? 'Minha conta' : 'Entrar no Verbo365'} close={() => setAccountOpen(false)}>
+            <Account reader={reader} close={() => setAccountOpen(false)} sync={sync} />
+            {local.length > 0 && (
+              <button className="secondary-button import-button" onClick={() => {
+                markChapters(local.map((id) => ({ id })), true);
+                setAccountOpen(false);
+              }}>
+                Importar {chapterAmount(local.length)} deste aparelho para {year}
               </button>
-              <button className="primary-button" type="submit">
-                Usar este ano
-              </button>
-            </div>
-          </form>
-        </Dialog>
-      )}
-      {confirmation && (
-        <Dialog title={confirmation.title} close={() => setConfirmation(undefined)}>
-          <p>{confirmation.detail}</p>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => setConfirmation(undefined)}
-              autoFocus
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => {
-                confirmation.action();
-                setConfirmation(undefined);
+            )}
+          </Dialog>
+        )}
+        {installOpen && (
+          <Dialog key="install" title="Adicionar à tela inicial" close={() => setInstallOpen(false)}>
+            <p><strong>Android</strong><br />Abra o link no Chrome, toque no menu ⋮ e escolha “Adicionar à tela inicial” ou “Instalar aplicativo”.</p>
+            <p><strong>iPhone</strong><br />No Safari, toque em Compartilhar, escolha “Adicionar à Tela de Início” e confirme em Adicionar.</p>
+            <button className="primary-button" onClick={() => setInstallOpen(false)}>Entendi</button>
+          </Dialog>
+        )}
+        {yearEditorOpen && (
+          <Dialog key="year" title="Ano do plano" close={() => setYearEditorOpen(false)}>
+            <p>Cada ano tem seu próprio progresso.</p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const value = Number(new FormData(event.currentTarget).get('year'));
+                if (!Number.isInteger(value) || value < 1 || value > 9999) return;
+                changePlanYear(value);
+                setYearEditorOpen(false);
               }}
             >
-              {confirmation.label}
-            </button>
-          </div>
-        </Dialog>
-      )}
+              <label className="year-field" htmlFor="plan-year">
+                Ano
+              </label>
+              <input
+                id="plan-year"
+                name="year"
+                type="number"
+                min="1"
+                max="9999"
+                step="1"
+                defaultValue={year}
+                inputMode="numeric"
+                required
+                autoFocus
+              />
+              <div className="dialog-actions">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setYearEditorOpen(false)}
+                >
+                  Cancelar
+                </button>
+                <button className="primary-button" type="submit">
+                  Usar este ano
+                </button>
+              </div>
+            </form>
+          </Dialog>
+        )}
+      </AnimatePresence>
+      <ConfirmationDialog confirmation={confirmation} close={() => setConfirmation(undefined)} />
+      <AnimatePresence>
+        {completedDay && <DayCelebration day={completedDay} dismiss={dismissCelebration} />}
+      </AnimatePresence>
     </div>
   );
 }

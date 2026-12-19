@@ -15,6 +15,7 @@ body {
 }
 html {
   scroll-padding-bottom: 24px;
+  --landscape: url('./vereda.webp');
 }
 body {
   background: var(--color-paper);
@@ -282,7 +283,7 @@ ul {
   z-index: -1;
   background:
     linear-gradient(90deg, var(--color-hero-shade), var(--color-transparent) 83%),
-    url('./vereda.webp') right 45% / cover;
+    var(--landscape) right 45% / cover;
 }
 .hero-copy {
   min-width: 0;
@@ -610,7 +611,7 @@ ul {
   align-items: center;
   gap: var(--space-sm);
 }
-button:active:not(:disabled, [aria-disabled='true']),
+button:active:not(:disabled, [aria-disabled='true'], .day-celebration),
 .navigation a:active {
   transform: scale(0.98);
 }
@@ -810,6 +811,9 @@ button:active:not(:disabled, [aria-disabled='true']),
   height: 15px;
 }
 
+html:has(dialog[open], .day-celebration) {
+  overflow: hidden;
+}
 dialog {
   width: min(410px, calc(100% - 32px));
   max-height: calc(100% - 32px);
@@ -822,6 +826,133 @@ dialog {
 }
 dialog::backdrop {
   background: var(--color-scrim);
+}
+dialog[data-closing='true'] {
+  pointer-events: none;
+}
+
+.day-celebration {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0 var(--space-xl);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--color-hero-text);
+  background:
+    linear-gradient(180deg, rgba(10, 41, 31, 0.89), rgba(13, 49, 36, 0.71) 60%, rgba(9, 35, 26, 0.92)),
+    var(--landscape) 68% center / cover var(--color-green);
+}
+.celebration-content {
+  display: grid;
+  justify-items: center;
+  gap: clamp(8px, 2vh, 16px);
+  margin-bottom: 4vh;
+}
+.celebration-seal {
+  position: relative;
+  width: clamp(82px, 18vmin, 144px);
+  margin-bottom: clamp(6px, 1.5vh, 14px);
+  color: #edebcf;
+}
+.celebration-seal svg {
+  display: block;
+  width: 100%;
+}
+.celebration-content strong {
+  font-size: clamp(1.65rem, 7vw, 3.45rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.celebration-reference {
+  color: #edebcf;
+  font-size: clamp(1rem, 3.8vw, 1.38rem);
+  max-width: 32em;
+  text-wrap: balance;
+}
+.celebration-brand {
+  position: absolute;
+  bottom: calc(6vh + var(--safe-bottom));
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: 1.1rem;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+@media (max-height: 420px) {
+  .celebration-brand {
+    display: none;
+  }
+  .celebration-content strong {
+    font-size: 1.8rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog::backdrop {
+    animation: dialog-veil 250ms ease-out both;
+  }
+  dialog[data-closing='true']::backdrop {
+    animation: dialog-veil-out 170ms ease-in both;
+  }
+  .celebration-seal {
+    animation: seal-arrive 580ms var(--ease-out) 90ms both;
+  }
+  .celebration-seal::before,
+  .celebration-seal::after {
+    content: '';
+    position: absolute;
+    inset: 4%;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    animation: seal-ripple 1.1s ease-out 510ms both;
+  }
+  .celebration-seal::after {
+    animation-delay: 700ms;
+  }
+  .celebration-seal path {
+    stroke-dasharray: 1;
+    animation: trace-check 430ms var(--ease-out) 350ms both;
+  }
+  .celebration-content strong,
+  .celebration-reference,
+  .celebration-brand {
+    animation: confirmation-text 470ms var(--ease-out) 380ms both;
+  }
+  .celebration-reference {
+    animation-delay: 490ms;
+  }
+  .celebration-brand {
+    animation-delay: 600ms;
+  }
+}
+@keyframes dialog-veil {
+  from { opacity: 0; }
+}
+@keyframes dialog-veil-out {
+  to { opacity: 0; }
+}
+@keyframes seal-arrive {
+  from { opacity: 0; transform: scale(0.76); }
+  72% { transform: scale(1.035); }
+}
+@keyframes seal-ripple {
+  from { opacity: 0.55; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.58); }
+}
+@keyframes trace-check {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes confirmation-text {
+  from { opacity: 0; transform: translateY(10px); }
 }
 dialog h2 {
   font-size: 1.5rem;
@@ -925,7 +1056,7 @@ dialog p {
     left: 0;
     right: 0;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: 1fr 1.65fr 1fr 1fr 1fr;
     gap: var(--space-xs);
     padding: 5px var(--space-sm) calc(5px + var(--safe-bottom));
     min-height: calc(var(--nav-mobile-height) + var(--safe-bottom));
@@ -938,7 +1069,7 @@ dialog p {
     justify-content: center;
     gap: var(--space-xs);
     padding: 0 var(--space-xs);
-    font-size: 0.74rem;
+    font-size: clamp(0.63rem, 2.95vw, 0.74rem);
   }
   .storage-note {
     display: none;

@@ -1,0 +1,152 @@
+.account-tools,
+.feed-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.account-tools {
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+.account-tools .secondary-button {
+  flex: 1;
+  padding: 0 8px;
+  font-size: 0.8rem;
+}
+.sidebar .storage-note {
+  margin-top: 0;
+}
+.sidebar {
+  gap: clamp(14px, 4vh, 40px);
+  overflow-y: auto;
+}
+.account-tools .secondary-button {
+  padding-inline: 6px;
+}
+.dialog-actions {
+  flex-wrap: wrap;
+}
+.text-action {
+  background: transparent;
+  color: inherit;
+  border: none;
+  text-decoration: underline;
+}
+.community-panel,
+.feed-list {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.community-panel {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: clamp(18px, 2.4vw, 32px);
+  background: var(--color-surface);
+  box-shadow: 0 5px 18px var(--color-shadow);
+}
+.community-panel h2,
+.feed-list h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.welcome {
+  max-width: 640px;
+  color: var(--color-green);
+  gap: 20px;
+}
+.welcome p,
+.feed-list time,
+.composer small {
+  color: var(--color-muted);
+}
+.welcome .primary-button {
+  justify-self: start;
+}
+.feed-layout {
+  display: grid;
+  align-items: start;
+  gap: 32px;
+  grid-template-columns: minmax(310px, 2fr) minmax(0, 3fr);
+}
+.composer label {
+  font-size: 0.85rem;
+  color: var(--color-green);
+  font-weight: 600;
+}
+.composer input,
+.composer textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-control-border);
+  font: 400 1rem/1.5 var(--font-app);
+  resize: vertical;
+}
+.composer button:disabled {
+  opacity: 0.6;
+}
+.feed-list time {
+  display: block;
+  font-size: 0.8rem;
+}
+.feed-list h3 {
+  font-size: 0.95rem;
+  color: var(--color-green);
+  margin: 0;
+}
+.feed-list article p {
+  white-space: pre-wrap;
+}
+dialog .import-button {
+  margin-top: 16px;
+  white-space: normal;
+}
+dialog p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1000px) {
+  .feed-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px), (max-width: 960px) and (max-height: 540px) and (pointer: coarse) {
+  .app-shell .sidebar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .account-tools {
+    margin: 0;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  .account-tools .install {
+    min-width: 44px;
+  }
+  .install span {
+    display: none;
+  }
+  .sidebar .navigation a {
+    font-size: clamp(0.62rem, 2.95vw, 0.74rem);
+    padding-inline: 0;
+  }
+}
+@media (max-width: 360px) {
+  .account-tools button:not(.install) svg {
+    display: none;
+  }
+  .dialog-actions {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,3 @@
+[functions.reader-access]
+# A função autentica o usuário antes de emitir a sessão.
+verify_jwt = false

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BookOpen, Download, RefreshCw, Send, Trash2 } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
-import { cloud, projectUrl, publicKey } from './cloud.ts';
+import { cloud } from './cloud.ts';
+import { AccessForm } from './AccessForm.tsx';
 import { clearSyncedCache } from './progress.ts';
 import { ConfirmationDialog, type Confirmation } from './Dialog.tsx';
 import './community.css';
@@ -43,31 +44,26 @@ export function Account({ reader, close, sync }: AccountProps) {
   const [busy, setBusy] = useState(false);
   const [confirmExit, setConfirmExit] = useState(false);
 
-  async function connect() {
-    if (!cloud) return;
+  if (!reader) {
+    if (cloud) return <AccessForm close={close} />;
+    return (
+      <>
+        <p>Para entrar e participar do feed, abra o link do aplicativo pela internet.</p>
+        <button className="secondary-button" onClick={close}>Fechar</button>
+      </>
+    );
+  }
+
+  async function signOut() {
+    if (!cloud || !reader) return;
     setBusy(true);
     try {
-      if (reader) {
-        const { error } = await cloud.auth.signOut({ scope: 'local' });
-        if (error) throw error;
-        clearSyncedCache(reader.id);
-        close();
-        return;
-      }
-      const result = await fetch(projectUrl + '/auth/v1/settings', {
-        headers: { apikey: publicKey },
-      });
-      if (!result.ok) throw new Error();
-      if (!(await result.json()).external?.google) {
-        setError('O login com Google ainda não está ativo. Você já pode ler e salvar neste aparelho.');
-        return;
-      }
-      const { error } = await cloud.auth.signInWithOAuth({
-        provider: 'google', options: { redirectTo: location.origin + '/' },
-      });
+      const { error } = await cloud.auth.signOut({ scope: 'local' });
       if (error) throw error;
+      clearSyncedCache(reader.id);
+      close();
     } catch {
-      setError('Não foi possível conectar. Verifique sua internet e tente novamente.');
+      setError('Não foi possível sair. Verifique sua conexão e tente novamente.');
     } finally {
       setBusy(false);
     }
@@ -75,24 +71,23 @@ export function Account({ reader, close, sync }: AccountProps) {
 
   return (
     <>
-      <p>{reader
-        ? <>Conectado como <strong>{reader.email}</strong>. Seu progresso é privado. {sync === 'saved' ? 'Leituras sincronizadas.' : 'Há uma sincronização pendente.'}</>
-        : cloud
-          ? 'Use sua conta Google para guardar o progresso de cada ano e participar do feed. Só você vê suas marcações.'
-          : 'Para entrar e participar do feed, abra o link do aplicativo pela internet.'}</p>
+      <p>
+        Conectado como <strong>{reader.app_metadata?.username ?? 'leitor'}</strong>.
+        Seu progresso é privado. {sync === 'saved' ? 'Leituras sincronizadas.' : 'Há uma sincronização pendente.'}
+      </p>
       {error && <p role="alert">{error}</p>}
       <div className="dialog-actions">
-        <button className="secondary-button" onClick={close}>{reader ? 'Fechar' : 'Agora não'}</button>
+        <button className="secondary-button" onClick={close}>Fechar</button>
         {cloud && (
           <button
             className="primary-button"
             disabled={busy}
             onClick={() => {
-              if (reader && sync !== 'saved') setConfirmExit(true);
-              else void connect();
+              if (sync !== 'saved') setConfirmExit(true);
+              else void signOut();
             }}
           >
-            {reader ? 'Sair' : 'Entrar com Google'}
+            Sair
           </button>
         )}
       </div>
@@ -101,7 +96,7 @@ export function Account({ reader, close, sync }: AccountProps) {
           title: 'Sair da conta?',
           detail: 'Há leituras pendentes de sincronização. Deseja sair mesmo assim?',
           label: 'Sair mesmo assim',
-          action: connect,
+          action: signOut,
         } : undefined}
         close={() => setConfirmExit(false)}
       />
@@ -202,7 +197,7 @@ function Reflections({ reader, passage }: { reader: User; passage: string }) {
             placeholder="O que você aprendeu com essa passagem?"
             onChange={(event) => setBody(event.target.value)} />
         </label>
-        <small>Visível para todas as contas confirmadas. Seu e-mail e seu progresso ficam privados.</small>
+        <small>Visível para todas as contas confirmadas. Suas marcações de leitura ficam privadas.</small>
         <button className="primary-button" disabled={busy || !body.trim()}><Send size={16} /> Publicar</button>
         <span role="status">{message}</span>
       </form>

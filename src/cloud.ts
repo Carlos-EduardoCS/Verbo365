@@ -16,7 +16,7 @@ export function useReader() {
     if (!cloud) return;
     const { data } = cloud.auth.onAuthStateChange((_event, session) => {
       const user = session?.user;
-      setReader(user?.email_confirmed_at ? user : null);
+      setReader(user?.app_metadata?.username ? user : null);
     });
     return () => data.subscription.unsubscribe();
   }, []);

@@ -60,7 +60,7 @@ test('conta simulada sincroniza capítulos e publica ou remove uma reflexão', {
   await page.addInitScript((id) => {
     localStorage.setItem('sb-gziuxgxtaxwrvfyprjlb-auth-token', JSON.stringify({
       access_token: 'local-test', refresh_token: 'local', expires_at: Math.floor(Date.now() / 1000) + 7200,
-      user: { id, email: 'teste@example.invalid', email_confirmed_at: new Date().toISOString() },
+      user: { id, app_metadata: { username: 'teste' } },
     }));
   }, id);
   await page.route('https://*.supabase.co/**', async (route) => {
